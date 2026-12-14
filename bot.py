@@ -1,7 +1,9 @@
 import asyncio
 import os
 import subprocess
+import threading
 from collections import deque
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from highrise import BaseBot, User
 import yt_dlp
 
@@ -13,6 +15,26 @@ ICECAST_USER = os.environ.get("ICECAST_USER", "source")
 
 if not ICECAST_MOUNT.startswith("/"):
     ICECAST_MOUNT = "/" + ICECAST_MOUNT
+
+
+class HealthHandler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(b"OK - Highrise Radio Bot is running")
+
+    def log_message(self, format, *args):
+        return
+
+
+def start_keepalive_server():
+    port = int(os.environ.get("PORT", "10000"))
+    server = HTTPServer(("0.0.0.0", port), HealthHandler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+
+
+start_keepalive_server()
 
 YDL_OPTS = {
     "format": "bestaudio/best",
